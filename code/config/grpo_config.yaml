@@ -1,0 +1,102 @@
+# -*- coding: utf-8 -*-
+# VLM车辆目标检测 - GRPO强化学习配置文件
+# 基于ms-swift框架的GRPO训练配置
+
+# ============================================================
+# 继承基础配置
+# ============================================================
+base_config: "code/config/base_config.yaml"
+
+# ============================================================
+# RLHF类型
+# ============================================================
+rlhf:
+  type: "grpo"
+
+# ============================================================
+# 模型配置
+# ============================================================
+model:
+  # 注意：需替换为实际SFT训练后的checkpoint目录
+  # 例如：output/sft_vehicle_detection/vx-xxx/checkpoint-xxx
+  name: "output/sft_vehicle_detection/checkpoint-best"
+  train_type: "lora"
+  torch_dtype: "bfloat16"
+
+# ============================================================
+# vLLM配置（单卡Colocate模式）
+# ============================================================
+vllm:
+  use_vllm: true
+  vllm_mode: "colocate"
+  sleep_level: 1
+  offload_optimizer: true
+  offload_model: true
+
+# ============================================================
+# 奖励函数配置
+# ============================================================
+reward:
+  funcs:
+    - "vehicle_format"
+    - "vehicle_iou"
+    - "vehicle_class"
+  weights:
+    - 0.2
+    - 0.5
+    - 0.3
+
+# ============================================================
+# 训练参数
+# ============================================================
+training:
+  num_train_epochs: 2
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 4
+  learning_rate: 5.0e-7
+  warmup_ratio: 0.05
+  max_completion_length: 1024
+  max_grad_norm: 0.5
+
+# ============================================================
+# GRPO特有参数
+# ============================================================
+grpo:
+  num_generations: 4
+  temperature: 0.9
+  num_iterations: 2
+  beta: 0.04
+  log_completions: true
+
+# ============================================================
+# 数据配置
+# ============================================================
+data:
+  train_dataset: "./data/train_grpo.jsonl"
+  val_dataset: "./data/val_grpo.jsonl"
+  dataloader_num_workers: 2
+
+# ============================================================
+# 评估和保存策略
+# ============================================================
+evaluation:
+  eval_strategy: "epoch"
+  save_strategy: "epoch"
+  save_total_limit: 3
+  logging_steps: 1
+
+# ============================================================
+# 输出配置
+# ============================================================
+output:
+  output_dir: "output/grpo_vehicle_detection"
+  report_to: "tensorboard"
+
+# ============================================================
+# 插件配置
+# ============================================================
+plugins:
+  external_plugins:
+    - "code/scripts/reward_functions.py"
+    - "code/scripts/detection_eval_callback.py"
